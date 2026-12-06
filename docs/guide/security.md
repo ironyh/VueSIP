@@ -2,6 +2,10 @@
 
 This comprehensive guide covers security best practices for VueSip applications, helping you protect your VoIP communications at every layer—from encrypted transport connections to secure credential storage.
 
+::: info Reporting a Vulnerability in VueSip
+This guide covers hardening **applications built with VueSip**. If you have discovered a security vulnerability **in the VueSip library itself** (the `vuesip` package, repository, or official starter templates), do not open a public issue—report it privately by following [`SECURITY.md`](https://github.com/ironyh/VueSIP/blob/main/SECURITY.md) (see [Reporting a Security Vulnerability](/developer/community#reporting-a-security-vulnerability)).
+:::
+
 ## Overview
 
 **Why Security Matters in VoIP**

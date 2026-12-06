@@ -157,8 +157,23 @@ export default defineConfig({
           collapsed: false,
           items: [
             { text: 'Error Handling', link: '/guide/error-handling' },
-            { text: 'Security', link: '/guide/security' },
+            { text: 'Application Security', link: '/guide/security' },
             { text: 'Performance', link: '/guide/performance' },
+          ],
+        },
+        {
+          text: 'Community',
+          collapsed: false,
+          items: [
+            { text: 'Community & Policies', link: '/developer/community' },
+            {
+              text: 'Report a Vulnerability (SECURITY.md)',
+              link: 'https://github.com/ironyh/VueSIP/blob/main/SECURITY.md',
+            },
+            {
+              text: 'Code of Conduct',
+              link: 'https://github.com/ironyh/VueSIP/blob/main/CODE_OF_CONDUCT.md',
+            },
           ],
         },
       ],
@@ -293,6 +308,21 @@ export default defineConfig({
             { text: 'Testing Guide', link: '/developer/testing' },
             { text: 'Code Style & Patterns', link: '/developer/code-style' },
             { text: 'Event Flow & TypedEventBus', link: '/developer/event-bus' },
+          ],
+        },
+        {
+          text: 'Community & Policies',
+          collapsed: false,
+          items: [
+            { text: 'Community & Policies', link: '/developer/community' },
+            {
+              text: 'Report a Vulnerability (SECURITY.md)',
+              link: 'https://github.com/ironyh/VueSIP/blob/main/SECURITY.md',
+            },
+            {
+              text: 'Code of Conduct',
+              link: 'https://github.com/ironyh/VueSIP/blob/main/CODE_OF_CONDUCT.md',
+            },
           ],
         },
       ],
