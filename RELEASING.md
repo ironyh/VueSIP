@@ -36,6 +36,15 @@ In the Gitea repo: **Settings → Actions → Secrets**
 - **`NPM_TOKEN`** — npm token with permission to publish the `vuesip`
   package (granular or classic). The publish step uses `NODE_AUTH_TOKEN`.
 
+## GitHub private vulnerability reporting
+
+On GitHub, go to **Settings → Security → Code security → Private vulnerability reporting → Enable**.
+The [advisories form](https://github.com/ironyh/VueSIP/security/advisories/new) accepts reports only
+when this setting is enabled. Leave it enabled while [SECURITY.md](SECURITY.md) lists the form.
+
+This is a one-time reporting setting. Gitea Actions still publishes to npm on `v*` tags using
+`.gitea/workflows/release.yml` and the `NPM_TOKEN` secret.
+
 ## Notes vs the old GitHub flow
 
 - `--provenance` is dropped: provenance requires GitHub's OIDC and cannot be
