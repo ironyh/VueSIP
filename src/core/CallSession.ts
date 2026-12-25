@@ -1072,6 +1072,10 @@ export class CallSession extends EventEmitter<CallSessionEvents> {
 
       const peerConnection = pc.peerconnection
 
+      this.emitCallEvent('call:peerconnection', {
+        peerConnection,
+      })
+
       // Listen for remote stream
       peerConnection.ontrack = (event: RTCTrackEvent) => {
         logger.debug(`Remote track received: ${event.track.kind}`)

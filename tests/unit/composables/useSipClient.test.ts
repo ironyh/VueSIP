@@ -793,11 +793,11 @@ describe('useSipClient', () => {
   })
 
   describe('event listener cleanup (CRITICAL FIX)', () => {
-    it('should register 6 event listeners on initialization', () => {
+    it('should register 10 event listeners on initialization', () => {
       const { unmount } = withSetup(() => useSipClient())
 
-      // Should have registered 6 event listeners
-      expect(mockEventBus.on).toHaveBeenCalledTimes(6)
+      // Should have registered 6 SIP listeners + 4 call/peerConnection listeners
+      expect(mockEventBus.on).toHaveBeenCalledTimes(10)
       expect(mockEventBus.on).toHaveBeenCalledWith('sip:connected', expect.any(Function))
       expect(mockEventBus.on).toHaveBeenCalledWith('sip:disconnected', expect.any(Function))
       expect(mockEventBus.on).toHaveBeenCalledWith('sip:registered', expect.any(Function))
@@ -807,22 +807,26 @@ describe('useSipClient', () => {
         'sip:registration_expiring',
         expect.any(Function)
       )
+      expect(mockEventBus.on).toHaveBeenCalledWith('call:peerconnection', expect.any(Function))
+      expect(mockEventBus.on).toHaveBeenCalledWith('sip:new_session', expect.any(Function))
+      expect(mockEventBus.on).toHaveBeenCalledWith('sip:call:ended', expect.any(Function))
+      expect(mockEventBus.on).toHaveBeenCalledWith('sip:call:failed', expect.any(Function))
 
       unmount()
     })
 
     it('should return listener IDs from EventBus.on()', () => {
       // EventBus.on returns string IDs
-      const ids = ['id1', 'id2', 'id3', 'id4', 'id5', 'id6']
+      const ids = ['id1', 'id2', 'id3', 'id4', 'id5', 'id6', 'id7', 'id8', 'id9', 'id10']
       let idIndex = 0
       mockEventBus.on.mockImplementation(() => ids[idIndex++])
 
       const { unmount } = withSetup(() => useSipClient())
 
       // Verify all IDs were captured
-      expect(mockEventBus.on).toHaveBeenCalledTimes(6)
+      expect(mockEventBus.on).toHaveBeenCalledTimes(10)
       expect(mockEventBus.on).toHaveReturnedWith('id1')
-      expect(mockEventBus.on).toHaveReturnedWith('id6')
+      expect(mockEventBus.on).toHaveReturnedWith('id10')
 
       unmount()
     })
@@ -876,6 +880,78 @@ describe('useSipClient', () => {
       } finally {
         vi.useRealTimers()
       }
+    })
+  })
+
+  describe('peerConnection and getPeerConnection', () => {
+    it('should return null when not connected or when no call is active', async () => {
+      mockSipClient.getPeerConnection = vi.fn().mockReturnValue(null)
+      const { result, unmount } = withSetup(() => useSipClient(testConfig))
+
+      expect(result.peerConnection.value).toBeNull()
+      expect(result.getPeerConnection()).toBeNull()
+
+      await result.connect()
+      expect(result.peerConnection.value).toBeNull()
+      expect(result.getPeerConnection()).toBeNull()
+
+      unmount()
+    })
+
+    it('should reactively expose the active RTCPeerConnection and clear on call end or disconnect', async () => {
+      const mockPc = {
+        iceConnectionState: 'connected',
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      } as unknown as RTCPeerConnection
+      let activePc: RTCPeerConnection | null = null
+      mockSipClient.getPeerConnection = vi.fn().mockImplementation((callId?: string) => {
+        if (callId === 'call-1') return activePc
+        if (callId) return null
+        return activePc
+      })
+
+      const { result, unmount } = withSetup(() => useSipClient(testConfig))
+      await result.connect()
+
+      // Emit call:peerconnection on the eventBus as CallSession does when a call starts
+      activePc = mockPc
+      const peerConnectionHandler = mockEventBus.on.mock.calls.find(
+        (call: unknown[]) => call[0] === 'call:peerconnection'
+      )?.[1] as ((data: unknown) => void) | undefined
+      expect(peerConnectionHandler).toBeDefined()
+      peerConnectionHandler?.({ peerConnection: mockPc })
+      await nextTick()
+
+      // Strict identity preserved (shallowRef avoids Vue Proxy wrapping native RTCPeerConnection)
+      expect(result.peerConnection.value).toBe(mockPc)
+      expect(result.getPeerConnection()).toBe(mockPc)
+      expect(result.getPeerConnection('call-1')).toBe(mockPc)
+      expect(result.getPeerConnection('unknown-call')).toBeNull()
+
+      // Call ends -> peerConnection clears to null
+      activePc = null
+      const callEndedHandler = mockEventBus.on.mock.calls.find(
+        (call: unknown[]) => call[0] === 'sip:call:ended'
+      )?.[1] as (() => void) | undefined
+      callEndedHandler?.()
+      await nextTick()
+
+      expect(result.peerConnection.value).toBeNull()
+      expect(result.getPeerConnection()).toBeNull()
+
+      // Re-attach then disconnect -> clears to null
+      activePc = mockPc
+      peerConnectionHandler?.({ peerConnection: mockPc })
+      await nextTick()
+      expect(result.peerConnection.value).toBe(mockPc)
+
+      await result.disconnect()
+      await nextTick()
+      expect(result.peerConnection.value).toBeNull()
+      expect(result.getPeerConnection()).toBeNull()
+
+      unmount()
     })
   })
 })

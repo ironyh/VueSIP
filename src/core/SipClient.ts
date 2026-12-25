@@ -3012,6 +3012,32 @@ export class SipClient {
   }
 
   /**
+   * Get the active RTCPeerConnection for a call
+   * @param callId - Optional call ID; when omitted, returns the first active call's peer connection
+   * @returns The active RTCPeerConnection, or null when no active call has a peer connection
+   */
+  getPeerConnection(callId?: string): RTCPeerConnection | null {
+    if (callId !== undefined) {
+      const direct = this.activeCalls.get(callId)
+      if (direct) {
+        return direct.connection ?? null
+      }
+      for (const call of this.activeCalls.values()) {
+        if (call.id === callId) {
+          return call.connection ?? null
+        }
+      }
+      return null
+    }
+    for (const call of this.activeCalls.values()) {
+      if (call.connection) {
+        return call.connection
+      }
+    }
+    return null
+  }
+
+  /**
    * Alias for muteAudio() - mutes audio for all calls
    */
   async muteCall(): Promise<void> {
