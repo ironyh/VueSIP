@@ -2539,6 +2539,21 @@ export class SipClient {
       // Setup session event handlers
       this.setupSessionHandlers(rtcSession, callId)
 
+      // JsSIP creates the RTCPeerConnection synchronously inside ua.call() before
+      // CallSession attaches its 'peerconnection' listener and before activeCalls is populated.
+      // Emit call:peerconnection once the call is registered so reactive watchers see it.
+      const existingPeerConnection = callSession.connection
+      if (existingPeerConnection) {
+        ;(this.eventBus as { emitSync: (event: string, data: unknown) => void }).emitSync(
+          'call:peerconnection',
+          {
+            session: callSession.toInterface(),
+            timestamp: new Date(),
+            peerConnection: existingPeerConnection,
+          }
+        )
+      }
+
       logger.info('Call initiated', { callId, target })
 
       return callSession
@@ -3009,6 +3024,32 @@ export class SipClient {
    */
   getCall(callId: string): CallSessionClass | undefined {
     return this.activeCalls.get(callId)
+  }
+
+  /**
+   * Get the active RTCPeerConnection for a call
+   * @param callId - Optional call ID; when omitted, returns the first active call's peer connection
+   * @returns The active RTCPeerConnection, or null when no active call has a peer connection
+   */
+  getPeerConnection(callId?: string): RTCPeerConnection | null {
+    if (callId !== undefined) {
+      const direct = this.activeCalls.get(callId)
+      if (direct) {
+        return direct.connection ?? null
+      }
+      for (const call of this.activeCalls.values()) {
+        if (call.id === callId) {
+          return call.connection ?? null
+        }
+      }
+      return null
+    }
+    for (const call of this.activeCalls.values()) {
+      if (call.connection) {
+        return call.connection
+      }
+    }
+    return null
   }
 
   /**

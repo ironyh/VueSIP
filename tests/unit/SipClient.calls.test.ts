@@ -446,4 +446,50 @@ describe('SipClient - Call Management', () => {
       // End reason should be tracked
     })
   })
+
+  describe('getPeerConnection()', () => {
+    it('should return null when there are no active calls', () => {
+      expect(sipClient.getPeerConnection()).toBeNull()
+      expect(sipClient.getPeerConnection('nonexistent')).toBeNull()
+    })
+
+    it('should return the active RTCPeerConnection for an outgoing call and clear after end', async () => {
+      const callSession = await sipClient.call('sip:2000@example.com')
+
+      expect(sipClient.getPeerConnection()).toBe(mockSession.connection)
+      expect(sipClient.getPeerConnection(callSession.id)).toBe(mockSession.connection)
+      expect(sipClient.getPeerConnection('other-call')).toBeNull()
+
+      triggerSessionEvent('ended', { originator: 'local', cause: 'Terminated' })
+      expect(sipClient.getPeerConnection()).toBeNull()
+    })
+
+    it('should emit call:peerconnection on outgoing call registration and on subsequent peerconnection events', async () => {
+      const received: unknown[] = []
+      eventBus.on(
+        'call:peerconnection' as keyof import('@/types/events.types').EventMap,
+        (payload: unknown) => {
+          received.push(payload)
+        }
+      )
+
+      await sipClient.call('sip:2000@example.com')
+
+      // Outgoing call already has mockSession.connection from ua.call(), so listeners are notified immediately
+      expect(received).toHaveLength(1)
+      expect((received[0] as { peerConnection: RTCPeerConnection }).peerConnection).toBe(
+        mockSession.connection
+      )
+
+      const pc = {
+        iceConnectionState: 'checking',
+        getSenders: () => [],
+      } as unknown as RTCPeerConnection
+
+      triggerSessionEvent('peerconnection', { peerconnection: pc })
+
+      expect(received).toHaveLength(2)
+      expect((received[1] as { peerConnection: RTCPeerConnection }).peerConnection).toBe(pc)
+    })
+  })
 })

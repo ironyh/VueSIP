@@ -82,6 +82,9 @@ export interface UseSipClientReturn {
   /** Whether client is started */
   isStarted: ComputedRef<boolean>
 
+  /** Active RTCPeerConnection for the current call (null when no call has a peer connection) */
+  peerConnection: ComputedRef<RTCPeerConnection | null>
+
   // ============================================================================
   // Methods
   // ============================================================================
@@ -117,6 +120,13 @@ export interface UseSipClientReturn {
    * @returns SIP client instance or null
    */
   getClient: () => SipClient | null
+
+  /**
+   * Get the active RTCPeerConnection for a call
+   * @param callId - Optional call ID; returns the first active call's peer connection when omitted
+   * @returns Active RTCPeerConnection or null when no call has a peer connection
+   */
+  getPeerConnection: (callId?: string) => RTCPeerConnection | null
 
   /**
    * Get the event bus instance
@@ -274,6 +284,16 @@ export function useSipClient(
   // This ensures Vue reactivity works even when SipClient's internal state changes
   const _connectionState = ref<ConnectionState>(ConnectionState.Disconnected)
   const _isConnected = ref(false)
+  // Use shallowRef so Vue does not proxy the native RTCPeerConnection object
+  const _peerConnection = shallowRef<RTCPeerConnection | null>(null)
+
+  function syncPeerConnection(): RTCPeerConnection | null {
+    const pc = sipClient.value?.getPeerConnection?.() ?? null
+    if (_peerConnection.value !== pc) {
+      _peerConnection.value = pc
+    }
+    return pc
+  }
 
   /**
    * Connection state - uses reactive refs updated via events for Vue reactivity
@@ -313,6 +333,10 @@ export function useSipClient(
     return sipClient.value !== null
   })
 
+  const peerConnection = computed(() => {
+    return _peerConnection.value
+  })
+
   // ============================================================================
   // Event Handlers
   // ============================================================================
@@ -347,8 +371,25 @@ export function useSipClient(
         // Update reactive state
         _connectionState.value = ConnectionState.Disconnected
         _isConnected.value = false
+        _peerConnection.value = null
       }),
     })
+
+    // Call / PeerConnection lifecycle events — always resolve via sipClient.getPeerConnection()
+    // so the reactive ref stays aligned with the getter and never restores a closed connection.
+    for (const callEvent of [
+      'call:peerconnection',
+      SipEventNames.NewSession,
+      SipEventNames.CallEnded,
+      SipEventNames.CallFailed,
+    ]) {
+      listeners.push({
+        event: callEvent,
+        id: eventBus.on(callEvent as keyof import('@/types/events.types').EventMap, () => {
+          syncPeerConnection()
+        }),
+      })
+    }
 
     // Registration events
     listeners.push({
@@ -565,6 +606,7 @@ export function useSipClient(
       // Reset reactive state
       _connectionState.value = ConnectionState.Disconnected
       _isConnected.value = false
+      _peerConnection.value = null
 
       logger.info('SIP client disconnected successfully')
     } catch (err) {
@@ -680,6 +722,26 @@ export function useSipClient(
   }
 
   /**
+   * Get the active RTCPeerConnection for a call
+   */
+  function getPeerConnection(callId?: string): RTCPeerConnection | null {
+    if (!sipClient.value) {
+      return null
+    }
+    if (callId !== undefined) {
+      return sipClient.value.getPeerConnection?.(callId) ?? null
+    }
+    const live = sipClient.value.getPeerConnection?.()
+    if (live !== undefined) {
+      if (_peerConnection.value !== live) {
+        _peerConnection.value = live
+      }
+      return live
+    }
+    return _peerConnection.value
+  }
+
+  /**
    * Get the event bus instance
    */
   function getEventBus(): EventBus {
@@ -751,6 +813,7 @@ export function useSipClient(
     registeredUri,
     isConnecting,
     isStarted,
+    peerConnection,
 
     // Refs need readonly wrapper to prevent external mutation
     error: readonly(error),
@@ -762,6 +825,7 @@ export function useSipClient(
     updateConfig,
     reconnect,
     getClient,
+    getPeerConnection,
     getEventBus,
   }
 }
