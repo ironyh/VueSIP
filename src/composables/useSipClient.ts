@@ -375,23 +375,10 @@ export function useSipClient(
       }),
     })
 
-    // Call / PeerConnection lifecycle events
-    listeners.push({
-      event: 'call:peerconnection',
-      id: eventBus.on(
-        'call:peerconnection' as keyof import('@/types/events.types').EventMap,
-        (data: unknown) => {
-          const payload = data as { peerConnection?: RTCPeerConnection | null } | undefined
-          if (payload?.peerConnection) {
-            _peerConnection.value = payload.peerConnection
-          } else {
-            syncPeerConnection()
-          }
-        }
-      ),
-    })
-
+    // Call / PeerConnection lifecycle events — always resolve via sipClient.getPeerConnection()
+    // so the reactive ref stays aligned with the getter and never restores a closed connection.
     for (const callEvent of [
+      'call:peerconnection',
       SipEventNames.NewSession,
       SipEventNames.CallEnded,
       SipEventNames.CallFailed,

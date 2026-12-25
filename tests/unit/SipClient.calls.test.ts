@@ -464,7 +464,7 @@ describe('SipClient - Call Management', () => {
       expect(sipClient.getPeerConnection()).toBeNull()
     })
 
-    it('should emit call:peerconnection on the eventBus when JsSIP creates a peerconnection', async () => {
+    it('should emit call:peerconnection on outgoing call registration and on subsequent peerconnection events', async () => {
       const received: unknown[] = []
       eventBus.on(
         'call:peerconnection' as keyof import('@/types/events.types').EventMap,
@@ -474,6 +474,13 @@ describe('SipClient - Call Management', () => {
       )
 
       await sipClient.call('sip:2000@example.com')
+
+      // Outgoing call already has mockSession.connection from ua.call(), so listeners are notified immediately
+      expect(received).toHaveLength(1)
+      expect((received[0] as { peerConnection: RTCPeerConnection }).peerConnection).toBe(
+        mockSession.connection
+      )
+
       const pc = {
         iceConnectionState: 'checking',
         getSenders: () => [],
@@ -481,8 +488,8 @@ describe('SipClient - Call Management', () => {
 
       triggerSessionEvent('peerconnection', { peerconnection: pc })
 
-      expect(received).toHaveLength(1)
-      expect((received[0] as { peerConnection: RTCPeerConnection }).peerConnection).toBe(pc)
+      expect(received).toHaveLength(2)
+      expect((received[1] as { peerConnection: RTCPeerConnection }).peerConnection).toBe(pc)
     })
   })
 })

@@ -2539,6 +2539,21 @@ export class SipClient {
       // Setup session event handlers
       this.setupSessionHandlers(rtcSession, callId)
 
+      // JsSIP creates the RTCPeerConnection synchronously inside ua.call() before
+      // CallSession attaches its 'peerconnection' listener and before activeCalls is populated.
+      // Emit call:peerconnection once the call is registered so reactive watchers see it.
+      const existingPeerConnection = callSession.connection
+      if (existingPeerConnection) {
+        ;(this.eventBus as { emitSync: (event: string, data: unknown) => void }).emitSync(
+          'call:peerconnection',
+          {
+            session: callSession.toInterface(),
+            timestamp: new Date(),
+            peerConnection: existingPeerConnection,
+          }
+        )
+      }
+
       logger.info('Call initiated', { callId, target })
 
       return callSession

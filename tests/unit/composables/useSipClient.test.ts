@@ -953,5 +953,33 @@ describe('useSipClient', () => {
 
       unmount()
     })
+
+    it('should keep peerConnection aligned with getPeerConnection across multiple calls and stale events', async () => {
+      const firstPc = { iceConnectionState: 'connected' } as unknown as RTCPeerConnection
+      const secondPc = { iceConnectionState: 'new' } as unknown as RTCPeerConnection
+      let primaryPc: RTCPeerConnection | null = firstPc
+      mockSipClient.getPeerConnection = vi.fn().mockImplementation(() => primaryPc)
+
+      const { result, unmount } = withSetup(() => useSipClient(testConfig))
+      await result.connect()
+
+      const peerConnectionHandler = mockEventBus.on.mock.calls.find(
+        (call: unknown[]) => call[0] === 'call:peerconnection'
+      )?.[1] as ((data: unknown) => void) | undefined
+
+      // Second call emits call:peerconnection, but primary active call is still firstPc
+      peerConnectionHandler?.({ peerConnection: secondPc })
+      await nextTick()
+      expect(result.peerConnection.value).toBe(firstPc)
+      expect(result.getPeerConnection()).toBe(firstPc)
+
+      // Stale/delayed call:peerconnection arriving after calls have ended must not restore a closed PC
+      primaryPc = null
+      peerConnectionHandler?.({ peerConnection: secondPc })
+      await nextTick()
+      expect(result.peerConnection.value).toBeNull()
+
+      unmount()
+    })
   })
 })
